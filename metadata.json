@@ -1,0 +1,5 @@
+{
+  "name": "VagaSmart 3D",
+  "description": "Uma aplicação Web P2P para aluguel de vagas de garagem em condomínios com mapa 3D interativo.",
+  "requestFramePermissions": []
+}

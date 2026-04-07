@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the VagaSmart application",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "User's full name" },
+        "cpf": { "type": "string", "description": "User's CPF" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "apartment": { "type": "string", "description": "User's apartment number" },
+        "block": { "type": "string", "description": "User's building block" },
+        "balance": { "type": "number", "description": "User's wallet balance" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "cpf", "email", "apartment", "block", "balance", "createdAt"]
+    },
+    "ParkingSpace": {
+      "title": "ParkingSpace",
+      "description": "A parking space available for rent",
+      "type": "object",
+      "properties": {
+        "number": { "type": "string" },
+        "floor": { "type": "string" },
+        "block": { "type": "string" },
+        "owner": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "occupied", "mine"] },
+        "pricePerMinute": { "type": "number" },
+        "pricePerHour": { "type": "number" },
+        "pricePerDay": { "type": "number" },
+        "pricePerMonth": { "type": "number" },
+        "position": {
+          "type": "array",
+          "items": { "type": "number" }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["number", "floor", "block", "owner", "ownerName", "ownerUid", "status", "pricePerHour", "pricePerDay", "pricePerMonth", "position", "createdAt"]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "A booking for a parking space",
+      "type": "object",
+      "properties": {
+        "spaceId": { "type": "string" },
+        "lesseeUid": { "type": "string" },
+        "lesseeApartment": { "type": "string" },
+        "lessorUid": { "type": "string" },
+        "carPlate": { "type": "string", "description": "Car license plate" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "totalPrice": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "cancelled"] },
+        "penalty": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["spaceId", "lesseeUid", "lesseeApartment", "lessorUid", "carPlate", "startTime", "endTime", "totalPrice", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "A notification for a user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles"
+    },
+    "/spaces/{spaceId}": {
+      "schema": { "$ref": "#/entities/ParkingSpace" },
+      "description": "Stores parking spaces"
+    },
+    "/reservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Stores reservations"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Stores user notifications"
+    }
+  }
+}

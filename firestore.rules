@@ -1,0 +1,177 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required)
+    //   - apartment: string (required)
+    //   - block: string (required)
+    //   - balance: number (required)
+    //   - createdAt: string (required)
+    //
+    // Collection: spaces
+    // Document ID: {spaceId}
+    // Fields:
+    //   - number: string (required)
+    //   - floor: string (required)
+    //   - block: string (required)
+    //   - owner: string (required)
+    //   - ownerName: string (required)
+    //   - ownerUid: string (required)
+    //   - status: string (required)
+    //   - pricePerMinute: number (optional)
+    //   - pricePerHour: number (required)
+    //   - pricePerDay: number (required)
+    //   - pricePerMonth: number (required)
+    //   - position: list (required)
+    //   - createdAt: string (required)
+    //
+    // Collection: reservations
+    // Document ID: {reservationId}
+    // Fields:
+    //   - spaceId: string (required)
+    //   - lesseeUid: string (required)
+    //   - lesseeApartment: string (required)
+    //   - lessorUid: string (required)
+    //   - startTime: string (required)
+    //   - endTime: string (required)
+    //   - totalPrice: number (required)
+    //   - status: string (required)
+    //   - penalty: number (optional)
+    //   - createdAt: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['name', 'cpf', 'email', 'apartment', 'block', 'balance', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.cpf is string && data.cpf.size() > 0 && data.cpf.size() < 20 &&
+             data.email is string && isValidEmail(data.email) &&
+             data.apartment is string && data.apartment.size() > 0 && data.apartment.size() < 20 &&
+             data.block is string && data.block.size() > 0 && data.block.size() < 20 &&
+             data.balance is number && data.balance >= 0 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidSpace(data) {
+      return hasRequiredFields(['number', 'floor', 'block', 'owner', 'ownerName', 'ownerUid', 'status', 'pricePerHour', 'pricePerDay', 'pricePerMonth', 'position', 'createdAt']) &&
+             data.number is string && data.number.size() > 0 && data.number.size() < 20 &&
+             data.floor is string && data.floor.size() > 0 && data.floor.size() < 20 &&
+             data.block is string && data.block.size() > 0 && data.block.size() < 20 &&
+             data.owner is string && data.owner.size() > 0 && data.owner.size() < 50 &&
+             data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() < 100 &&
+             data.ownerUid is string && data.ownerUid == request.auth.uid &&
+             data.status in ['available', 'occupied', 'mine'] &&
+             (!('pricePerMinute' in data) || (data.pricePerMinute is number && data.pricePerMinute >= 0)) &&
+             data.pricePerHour is number && data.pricePerHour >= 0 &&
+             data.pricePerDay is number && data.pricePerDay >= 0 &&
+             data.pricePerMonth is number && data.pricePerMonth >= 0 &&
+             data.position is list && data.position.size() == 3 &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidReservation(data) {
+      return hasRequiredFields(['spaceId', 'lesseeUid', 'lesseeApartment', 'lessorUid', 'carPlate', 'startTime', 'endTime', 'totalPrice', 'status', 'createdAt']) &&
+             data.spaceId is string && data.spaceId.size() > 0 &&
+             data.lesseeUid is string && data.lesseeUid == request.auth.uid &&
+             data.lesseeApartment is string && data.lesseeApartment.size() > 0 && data.lesseeApartment.size() < 20 &&
+             data.lessorUid is string && data.lessorUid.size() > 0 &&
+             data.carPlate is string && data.carPlate.size() > 0 && data.carPlate.size() < 20 &&
+             isValidDateString(data.startTime) &&
+             isValidDateString(data.endTime) &&
+             data.totalPrice is number && data.totalPrice >= 0 &&
+             data.status in ['active', 'completed', 'cancelled'] &&
+             (!('penalty' in data) || (data.penalty is number && data.penalty >= 0)) &&
+             isValidDateString(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return hasRequiredFields(['userId', 'title', 'message', 'read', 'createdAt']) &&
+             data.userId is string &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 500 &&
+             data.read is bool &&
+             isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated(); // Allow reading other users' profiles for name/apartment info
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) &&
+                    request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    match /spaces/{spaceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSpace(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    // Owner can update everything
+                    ((request.auth.uid == resource.data.ownerUid && isValidSpace(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt) ||
+                    // Anyone can update the status to occupied or available when making/canceling a reservation
+                    (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+                     request.resource.data.status in ['available', 'occupied']));
+      allow delete: if isAuthenticated() && request.auth.uid == resource.data.ownerUid;
+    }
+
+    match /reservations/{reservationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.lesseeUid || request.auth.uid == resource.data.lessorUid);
+      allow create: if isAuthenticated() && isValidReservation(request.resource.data);
+      allow update: if isAuthenticated() && 
+                    (request.auth.uid == resource.data.lesseeUid || request.auth.uid == resource.data.lessorUid) &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'penalty']) &&
+                    request.resource.data.status in ['active', 'completed', 'cancelled'];
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && request.auth.uid == resource.data.userId;
+      allow create: if isAuthenticated() && isValidNotification(request.resource.data);
+      allow update: if isAuthenticated() && request.auth.uid == resource.data.userId &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+                    request.resource.data.read == true;
+    }
+  }
+}
